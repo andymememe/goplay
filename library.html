@@ -13,8 +13,8 @@
     main { flex: 1; padding-block: clamp(2rem, 8vw, 5rem); }
     h1 { margin: 0 0 1.5rem; font-size: clamp(2rem, 6vw, 3.5rem); letter-spacing: -.04em; }
     form { display: flex; gap: .5rem; margin-bottom: 2rem; }
-    input, button { font: inherit; }
-    input { min-width: 0; flex: 1; padding: .65rem .8rem; color: inherit; background: #25232e; border: 1px solid #6f687b; border-radius: .5rem; }
+    input, select, button { font: inherit; }
+    input, select { min-width: 0; flex: 1; padding: .65rem .8rem; color: inherit; background: #25232e; border: 1px solid #6f687b; border-radius: .5rem; }
     button { cursor: pointer; color: #211828; background: #e6cbff; border: 0; border-radius: .5rem; padding: .65rem 1rem; }
     button:hover { background: #f0e2ff; }
     :focus-visible { outline: 2px solid #e6cbff; outline-offset: 3px; }
@@ -27,7 +27,15 @@
     .song-info { flex: 1; min-width: 0; overflow-wrap: anywhere; }
     .artist { display: block; color: #cec3d7; font-size: .9rem; }
     .playing-label { margin-inline-start: .6rem; font-size: .85rem; white-space: nowrap; }
-    li button { flex: none; width: 2.75rem; height: 2.75rem; padding: 0; border-radius: 50%; }
+    li button[data-audio] { flex: none; width: 2.75rem; height: 2.75rem; padding: 0; border-radius: 50%; }
+    a, summary { color: #e6cbff; }
+    summary { cursor: pointer; }
+    nav, .playlist-edit { display: flex; flex-wrap: wrap; gap: .5rem 1rem; margin-bottom: 1rem; overflow-wrap: anywhere; }
+    nav a[aria-current="page"] { font-weight: 700; }
+    .playlist-edit form, li form { margin: 0; }
+    li { flex-wrap: wrap; }
+    li details { flex-basis: 100%; padding-inline-start: min(4.1rem, 12vw); }
+    li details form { margin-top: .5rem; }
     .player { position: sticky; bottom: 0; background: #25232e; border-top: 1px solid #61566d; }
     .player-inner { display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: center; justify-content: space-between; padding-block: .8rem; }
     #now-playing { margin: 0; flex: 1 1 12rem; overflow-wrap: anywhere; }
@@ -51,11 +59,42 @@
 </head>
 <body>
   <main>
-    <h1>goplay 曲庫</h1>
-    <form action="/" role="search">
-      <input type="search" name="q" value="{{.Query}}" aria-label="歌名或歌手" placeholder="搜尋歌名或歌手">
-      <button type="submit">搜尋</button>
-    </form>
+    <h1>{{if .Selected}}{{.Selected.Name}}{{else}}goplay 曲庫{{end}}</h1>
+    <nav aria-label="曲庫與播放清單">
+      <a href="/"{{if not .Selected}} aria-current="page"{{end}}>曲庫</a>
+      {{range .Playlists}}
+        <a href="/?playlist={{.ID}}"{{if and $.Selected (eq $.Selected.ID .ID)}} aria-current="page"{{end}}>{{.Name}}</a>
+      {{end}}
+    </nav>
+    {{if .PlaylistError}}<p role="alert">無法讀取已儲存的播放清單。</p>{{end}}
+    {{if .Selected}}
+      <div class="playlist-edit">
+        <form action="/playlists" method="post">
+          <input type="hidden" name="action" value="rename">
+          <input type="hidden" name="id" value="{{.Selected.ID}}">
+          <input name="name" aria-label="新的清單名稱" value="{{.Selected.Name}}" required maxlength="100">
+          <button type="submit">重新命名</button>
+        </form>
+        <form action="/playlists" method="post" id="delete-playlist">
+          <input type="hidden" name="action" value="delete">
+          <input type="hidden" name="id" value="{{.Selected.ID}}">
+          <button type="submit">刪除清單</button>
+        </form>
+      </div>
+    {{else}}
+      {{if not .PlaylistError}}
+        <form action="/playlists" method="post">
+          <input type="hidden" name="action" value="create">
+          <input name="name" aria-label="播放清單名稱" placeholder="播放清單名稱" required maxlength="100">
+          <button type="submit">建立清單</button>
+        </form>
+      {{end}}
+      <form action="/" role="search">
+        <input type="search" name="q" value="{{.Query}}" aria-label="歌名或歌手" placeholder="搜尋歌名或歌手">
+        <button type="submit">搜尋</button>
+      </form>
+      {{if .SongAdded}}<p role="status">歌曲已在播放清單中。</p>{{end}}
+    {{end}}
     {{if .Songs}}
       <ul aria-label="歌曲">
         {{range .Songs}}
@@ -65,11 +104,36 @@
             {{else}}
               <span class="cover" aria-hidden="true">♫</span>
             {{end}}
-            <div class="song-info"><strong>{{.Title}}</strong><span class="playing-label" hidden>播放中</span><span class="artist">{{.Artist}}</span></div>
-            <button type="button" data-audio="/audio/{{.ID}}" data-title="{{.Title}}" data-track-label="{{.Title}}，{{.Artist}}" aria-label="播放 {{.Title}}，{{.Artist}}"><span aria-hidden="true">▶</span></button>
+            <div class="song-info"><strong>{{.Title}}</strong><span class="playing-label" hidden>播放中</span><span class="artist">{{if .ID}}{{.Artist}}{{else}}無法播放{{end}}</span></div>
+            {{if .ID}}
+              <button type="button" data-audio="/audio/{{.ID}}" data-title="{{.Title}}" data-track-label="{{.Title}}，{{.Artist}}" aria-label="播放 {{.Title}}，{{.Artist}}"><span aria-hidden="true">▶</span></button>
+            {{end}}
+            {{if $.Selected}}
+              <form action="/playlists" method="post">
+                <input type="hidden" name="action" value="remove">
+                <input type="hidden" name="id" value="{{$.Selected.ID}}">
+                <input type="hidden" name="song" value="{{.Key}}">
+                <button type="submit" aria-label="移除 {{.Title}}">移除</button>
+              </form>
+            {{else if $.Playlists}}
+              <details>
+                <summary aria-label="將 {{.Title}} 加入清單">加入清單</summary>
+                <form action="/playlists" method="post">
+                  <input type="hidden" name="action" value="add">
+                  <input type="hidden" name="song" value="{{.Key}}">
+                  <input type="hidden" name="q" value="{{$.Query}}">
+                  <select name="id" aria-label="選擇播放清單">
+                    {{range $.Playlists}}<option value="{{.ID}}">{{.Name}}</option>{{end}}
+                  </select>
+                  <button type="submit">加入</button>
+                </form>
+              </details>
+            {{end}}
           </li>
         {{end}}
       </ul>
+    {{else if .Selected}}
+      <p>清單目前沒有歌曲。請從曲庫加入歌曲。</p>
     {{else if .Query}}
       <p>找不到符合的歌曲。</p>
     {{else}}
@@ -100,7 +164,13 @@
     const player = document.querySelector('audio');
     const nowPlaying = document.querySelector('#now-playing');
     const playbackError = document.querySelector('#playback-error');
+    const trackButtons = Array.from(document.querySelectorAll('[data-audio]'));
+    const deletePlaylist = document.querySelector('#delete-playlist');
     let selectedButton;
+
+    deletePlaylist?.addEventListener('submit', event => {
+      if (!window.confirm('確定要刪除這張播放清單？')) event.preventDefault();
+    });
 
     function showPlayerView(expanded) {
       playerView.classList.toggle('expanded', expanded);
@@ -142,33 +212,41 @@
       });
     }
 
-    for (const button of document.querySelectorAll('[data-audio]')) {
-      button.addEventListener('click', async () => {
-        const source = button.dataset.audio;
-        if (selectedButton === button && !player.paused && !player.ended) {
-          player.pause();
-          return;
+    async function playTrack(button) {
+      const source = button.dataset.audio;
+      if (selectedButton === button && !player.paused && !player.ended) {
+        player.pause();
+        return;
+      }
+      if (selectedButton !== button) {
+        if (selectedButton) showPlayback(selectedButton, false);
+        selectedButton = button;
+        player.src = source;
+        const cover = button.closest('li').querySelector('img.cover');
+        playerArt.hidden = !cover;
+        if (cover) playerArt.src = cover.src;
+        else playerArt.removeAttribute('src');
+      }
+      nowPlaying.textContent = button.dataset.title;
+      playbackError.textContent = '';
+      try {
+        await player.play();
+      } catch (error) {
+        if (error.name !== 'AbortError' && selectedButton === button) {
+          playbackError.textContent = '無法播放這首歌曲。';
         }
-        if (selectedButton !== button) {
-          if (selectedButton) showPlayback(selectedButton, false);
-          selectedButton = button;
-          player.src = source;
-          const cover = button.closest('li').querySelector('img.cover');
-          playerArt.hidden = !cover;
-          if (cover) playerArt.src = cover.src;
-          else playerArt.removeAttribute('src');
-        }
-        nowPlaying.textContent = button.dataset.title;
-        playbackError.textContent = '';
-        try {
-          await player.play();
-        } catch (error) {
-          if (error.name !== 'AbortError' && player.getAttribute('src') === source) {
-            playbackError.textContent = '無法播放這首歌曲。';
-          }
-        }
-      });
+      }
     }
+
+    for (const button of trackButtons) {
+      button.addEventListener('click', () => playTrack(button));
+    }
+    {{if .Selected}}
+    player.addEventListener('ended', () => {
+      const next = trackButtons[trackButtons.indexOf(selectedButton) + 1];
+      if (selectedButton && next) playTrack(next);
+    });
+    {{end}}
   </script>
 </body>
 </html>

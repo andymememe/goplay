@@ -27,6 +27,7 @@ var libraryPage = template.Must(template.New("library").Parse(libraryHTML))
 
 type song struct {
 	ID       int
+	Key      string
 	Title    string
 	Artist   string
 	HasCover bool
@@ -68,7 +69,7 @@ func newLibrary(root *os.Root) (http.Handler, error) {
 			return nil
 		}
 		defer file.Close()
-		track := song{ID: len(songs) + 1, file: filepath.FromSlash(name)}
+		track := song{ID: len(songs) + 1, Key: name, file: filepath.FromSlash(name)}
 		if metadata := readSongTags(file); metadata != nil {
 			track.Title = strings.TrimSpace(metadata.Title())
 			track.Artist = strings.TrimSpace(metadata.Artist())
@@ -87,21 +88,57 @@ func newLibrary(root *os.Root) (http.Handler, error) {
 		return nil, err
 	}
 
+	songsByKey := make(map[string]song, len(songs))
+	for _, track := range songs {
+		songsByKey[track.Key] = track
+	}
+	playlists := openPlaylists(root)
 	mux := http.NewServeMux()
+	mux.Handle("POST /playlists", http.NewCrossOriginProtection().Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		playlists.edit(w, r, songsByKey)
+	})))
 	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
-		query := strings.TrimSpace(r.URL.Query().Get("q"))
-		term := strings.ToLower(query)
-		var matches []song
-		for _, track := range songs {
-			if strings.Contains(strings.ToLower(track.Title), term) || strings.Contains(strings.ToLower(track.Artist), term) {
-				matches = append(matches, track)
+		values := r.URL.Query()
+		page := struct {
+			Query         string
+			Songs         []song
+			Playlists     []playlist
+			Selected      *playlist
+			PlaylistError bool
+			SongAdded     bool
+		}{
+			Query: strings.TrimSpace(values.Get("q")), Playlists: playlists.snapshot(),
+			PlaylistError: playlists.err != nil, SongAdded: values.Get("added") == "1",
+		}
+		if id := values.Get("playlist"); id != "" {
+			for i := range page.Playlists {
+				if page.Playlists[i].ID == id {
+					page.Selected = &page.Playlists[i]
+					break
+				}
+			}
+			if page.Selected == nil {
+				http.Error(w, "找不到這張播放清單。", http.StatusNotFound)
+				return
+			}
+			for _, key := range page.Selected.Songs {
+				track, exists := songsByKey[key]
+				if !exists {
+					track = song{Key: key, Title: key}
+				}
+				page.Songs = append(page.Songs, track)
+			}
+		} else {
+			term := strings.ToLower(page.Query)
+			for _, track := range songs {
+				if strings.Contains(strings.ToLower(track.Title), term) || strings.Contains(strings.ToLower(track.Artist), term) {
+					page.Songs = append(page.Songs, track)
+				}
 			}
 		}
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		err := libraryPage.Execute(w, struct {
-			Query string
-			Songs []song
-		}{query, matches})
+		w.Header().Set("Cache-Control", "no-store")
+		err := libraryPage.Execute(w, page)
 		if err != nil {
 			log.Printf("Render music library: %v", err)
 		}
