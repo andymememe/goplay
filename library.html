@@ -21,9 +21,12 @@
     ul { list-style: none; margin: 0; padding: 0; }
     li { display: flex; align-items: center; gap: .85rem; padding: .75rem 0; border-top: 1px solid #453d50; }
     li:last-child { border-bottom: 1px solid #453d50; }
+    li.is-playing { background: #2d2337; }
+    li.is-playing strong, .playing-label { color: #e6cbff; }
     .cover { display: grid; place-items: center; flex: none; width: 3.25rem; height: 3.25rem; object-fit: cover; border-radius: .35rem; background: #362c42; color: #e6cbff; }
     .song-info { flex: 1; min-width: 0; overflow-wrap: anywhere; }
     .artist { display: block; color: #cec3d7; font-size: .9rem; }
+    .playing-label { margin-inline-start: .6rem; font-size: .85rem; white-space: nowrap; }
     li button { flex: none; width: 2.75rem; height: 2.75rem; padding: 0; border-radius: 50%; }
     .player { position: sticky; bottom: 0; background: #25232e; border-top: 1px solid #61566d; }
     .player-inner { display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: center; justify-content: space-between; padding-block: .8rem; }
@@ -48,8 +51,8 @@
             {{else}}
               <span class="cover" aria-hidden="true">♫</span>
             {{end}}
-            <div class="song-info"><strong>{{.Title}}</strong><span class="artist">{{.Artist}}</span></div>
-            <button type="button" data-audio="/audio/{{.ID}}" data-title="{{.Title}}" aria-label="播放 {{.Title}}，{{.Artist}}">▶</button>
+            <div class="song-info"><strong>{{.Title}}</strong><span class="playing-label" hidden>播放中</span><span class="artist">{{.Artist}}</span></div>
+            <button type="button" data-audio="/audio/{{.ID}}" data-title="{{.Title}}" data-track-label="{{.Title}}，{{.Artist}}" aria-label="播放 {{.Title}}，{{.Artist}}"><span aria-hidden="true">▶</span></button>
           </li>
         {{end}}
       </ul>
@@ -70,10 +73,34 @@
     const player = document.querySelector('audio');
     const nowPlaying = document.querySelector('#now-playing');
     const playbackError = document.querySelector('#playback-error');
+    let selectedButton;
+
+    function showPlayback(button, playing) {
+      const row = button.closest('li');
+      row.classList.toggle('is-playing', playing);
+      row.querySelector('.playing-label').hidden = !playing;
+      button.setAttribute('aria-label', `${playing ? '暫停' : '播放'} ${button.dataset.trackLabel}`);
+      button.firstElementChild.textContent = playing ? '❚❚' : '▶';
+    }
+
+    for (const event of ['playing', 'pause', 'ended', 'error', 'emptied']) {
+      player.addEventListener(event, () => {
+        if (selectedButton) showPlayback(selectedButton, !player.paused && !player.ended && !player.error && player.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA);
+      });
+    }
+
     for (const button of document.querySelectorAll('[data-audio]')) {
       button.addEventListener('click', async () => {
         const source = button.dataset.audio;
-        if (player.getAttribute('src') !== source) player.src = source;
+        if (selectedButton === button && !player.paused && !player.ended) {
+          player.pause();
+          return;
+        }
+        if (selectedButton !== button) {
+          if (selectedButton) showPlayback(selectedButton, false);
+          selectedButton = button;
+          player.src = source;
+        }
         nowPlaying.textContent = button.dataset.title;
         playbackError.textContent = '';
         try {
