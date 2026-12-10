@@ -32,7 +32,16 @@
     .player-inner { display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: center; justify-content: space-between; padding-block: .8rem; }
     #now-playing { margin: 0; flex: 1 1 12rem; overflow-wrap: anywhere; }
     audio { width: min(100%, 19rem); }
+    #playback-error:empty { display: none; }
     #playback-error:not(:empty) { width: 100%; color: #ffd4de; }
+    .player-art { display: none; }
+    body.player-expanded { overflow: hidden; }
+    .player.expanded { position: fixed; inset: 0; z-index: 1; overflow: auto; border: 0; background: #25232e; }
+    .player.expanded .player-inner { min-height: 100%; display: grid; align-content: center; justify-content: stretch; justify-items: center; gap: 1rem; text-align: center; padding-block: 1.5rem; }
+    .player.expanded .player-art { position: relative; display: grid; place-items: center; width: min(60vw, 38vh, 19rem); aspect-ratio: 1; overflow: hidden; border-radius: 1rem; background: #362c42; color: #e6cbff; font-size: 3rem; }
+    .player-art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+    .player.expanded #now-playing { font-size: clamp(1.35rem, 5vw, 2.5rem); font-weight: 700; }
+    .player.expanded audio { width: min(100%, 28rem); }
   </style>
 </head>
 <body>
@@ -62,18 +71,72 @@
       <p>曲庫裡目前沒有 MP3。</p>
     {{end}}
   </main>
-  <footer class="player">
+  <div class="player" id="player-view">
     <div class="player-inner">
+      <div class="player-art" aria-hidden="true">♫<img alt="" hidden></div>
       <p id="now-playing" aria-live="polite">選擇歌曲以開始播放</p>
       <audio controls preload="none" aria-label="音樂播放器"></audio>
+      <button type="button" id="player-view-toggle" aria-controls="player-view" aria-expanded="false">全螢幕</button>
       <span id="playback-error" role="status"></span>
     </div>
-  </footer>
+  </div>
   <script>
+    const library = document.querySelector('main');
+    const playerView = document.querySelector('#player-view');
+    const viewToggle = document.querySelector('#player-view-toggle');
+    const playerArt = playerView.querySelector('.player-art img');
     const player = document.querySelector('audio');
     const nowPlaying = document.querySelector('#now-playing');
     const playbackError = document.querySelector('#playback-error');
     let selectedButton;
+
+    function showPlayerView(expanded) {
+      playerView.classList.toggle('expanded', expanded);
+      document.body.classList.toggle('player-expanded', expanded);
+      library.inert = expanded;
+      if (expanded) {
+        playerView.setAttribute('role', 'dialog');
+        playerView.setAttribute('aria-modal', 'true');
+        playerView.setAttribute('aria-label', '全螢幕播放器');
+      } else {
+        playerView.removeAttribute('role');
+        playerView.removeAttribute('aria-modal');
+        playerView.removeAttribute('aria-label');
+      }
+      viewToggle.setAttribute('aria-expanded', String(expanded));
+      viewToggle.textContent = expanded ? '返回歌曲清單' : '全螢幕';
+      viewToggle.focus({ preventScroll: true });
+    }
+
+    viewToggle.addEventListener('click', async () => {
+      if (playerView.classList.contains('expanded')) {
+        if (document.fullscreenElement === playerView) {
+          await document.exitFullscreen();
+        } else {
+          showPlayerView(false);
+        }
+        return;
+      }
+      showPlayerView(true);
+      if (document.fullscreenEnabled && playerView.requestFullscreen) {
+        try {
+          await playerView.requestFullscreen();
+          if (!playerView.classList.contains('expanded') && document.fullscreenElement === playerView) {
+            await document.exitFullscreen();
+          }
+        } catch {
+          // Keep the in-page view when the browser declines native fullscreen.
+        }
+      }
+    });
+
+    document.addEventListener('fullscreenchange', () => {
+      if (document.fullscreenElement === null && playerView.classList.contains('expanded')) showPlayerView(false);
+    });
+
+    playerView.addEventListener('keydown', event => {
+      if (event.key === 'Escape' && !document.fullscreenElement && playerView.classList.contains('expanded')) showPlayerView(false);
+    });
 
     function showPlayback(button, playing) {
       const row = button.closest('li');
@@ -100,6 +163,10 @@
           if (selectedButton) showPlayback(selectedButton, false);
           selectedButton = button;
           player.src = source;
+          const cover = button.closest('li').querySelector('img.cover');
+          playerArt.hidden = !cover;
+          if (cover) playerArt.src = cover.src;
+          else playerArt.removeAttribute('src');
         }
         nowPlaying.textContent = button.dataset.title;
         playbackError.textContent = '';
