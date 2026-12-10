@@ -29,9 +29,9 @@ Open `http://192.168.1.20:8080` from both devices. Anyone who can reach that add
 
 ## Shared playlists
 
-Open **播放清單** to create a playlist. From a song's **歌曲操作** menu, choose the playlist and select **加入播放清單**. Open the playlist to rename it, remove songs, or start playback. Use the search box from any view to find songs by title or artist.
+Select the music-list icon (**播放清單**) and use **+** to create a playlist. Open the ellipsis beside a song (**歌曲操作**), choose the playlist, and select **加入播放清單**. Open a playlist to rename it with the pencil, remove songs, or start playback. Use the search box from any view to find songs by title or artist.
 
-The bottom player keeps playing while you search, browse, and edit playlists in the same tab. Expand it to see the cover and controls. To play a song later, choose **加入待播** from its **歌曲操作** menu. Open **待播** in the player to see, reorder, or remove songs you queued. The player finishes the manual queue before resuming the original playlist in its order when you started playing it. A song picked from the library or search results plays on its own unless you've queued more songs. Refreshing the page resets playback and the queue.
+The bottom player keeps playing while you search, browse, and edit playlists in the same tab. Select the four-corner icon (**展開播放器**) for a larger cover, then select the back arrow or press Esc to return. To play a song later, choose **加入待播** from its **歌曲操作** menu. Select the music-list icon in the player (**待播**) to see, reorder, or remove queued songs. The player finishes the manual queue before resuming the original playlist in its order when you started playing it. A song picked from the library or search results plays on its own unless you've queued more songs. Refreshing the page resets playback and the queue.
 
 Open or reload the library on another device to see saved changes. Anyone who can reach the service can edit the playlists. The server saves them in `.goplay-playlists.json` inside the selected music folder, so editing requires write access to that folder. Keep that file when backing up the library. If a track is moved or renamed, restart to rescan the folder and add the track at its new location.
 

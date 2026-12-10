@@ -60,7 +60,9 @@ func TestSharedPlaylists(t *testing.T) {
 	edit("add", id, "", "../outside.mp3", http.StatusBadRequest)
 	edit("rename", id, "Morning commute", "", http.StatusSeeOther)
 	index := request(http.MethodGet, "/?view=playlists", nil, http.StatusOK).Body.String()
-	if !strings.Contains(index, location+`">Morning commute</a>`) || strings.Contains(index, "data-audio=") {
+	_, playlistLink, found := strings.Cut(index, `<a href="`+location+`">`)
+	linkContents, _, closed := strings.Cut(playlistLink, "</a>")
+	if !found || !closed || !strings.Contains(linkContents, "Morning commute") || strings.Contains(index, "data-audio=") {
 		t.Fatal("playlist index did not link to the saved playlist or displayed tracks")
 	}
 	addFromPlaylist := request(http.MethodPost, "/playlists", url.Values{
