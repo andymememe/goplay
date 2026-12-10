@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>goplay 曲庫</title>
+  <style>
+    :root { font: 100%/1.5 system-ui, sans-serif; color: #faf7f1; background: #191720; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100dvh; display: flex; flex-direction: column; }
+    main, .player-inner { width: min(100%, 52rem); margin-inline: auto; padding-inline: clamp(1rem, 5vw, 3rem); }
+    main { flex: 1; padding-block: clamp(2rem, 8vw, 5rem); }
+    h1 { margin: 0 0 1.5rem; font-size: clamp(2rem, 6vw, 3.5rem); letter-spacing: -.04em; }
+    form { display: flex; gap: .5rem; margin-bottom: 2rem; }
+    input, button { font: inherit; }
+    input { min-width: 0; flex: 1; padding: .65rem .8rem; color: inherit; background: #25232e; border: 1px solid #6f687b; border-radius: .5rem; }
+    button { cursor: pointer; color: #211828; background: #e6cbff; border: 0; border-radius: .5rem; padding: .65rem 1rem; }
+    button:hover { background: #f0e2ff; }
+    :focus-visible { outline: 2px solid #e6cbff; outline-offset: 3px; }
+    ul { list-style: none; margin: 0; padding: 0; }
+    li { display: flex; align-items: center; gap: .85rem; padding: .75rem 0; border-top: 1px solid #453d50; }
+    li:last-child { border-bottom: 1px solid #453d50; }
+    li.is-playing { background: #2d2337; }
+    li.is-playing strong, .playing-label { color: #e6cbff; }
+    .cover { display: grid; place-items: center; flex: none; width: 3.25rem; height: 3.25rem; object-fit: cover; border-radius: .35rem; background: #362c42; color: #e6cbff; }
+    .song-info { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+    .artist { display: block; color: #cec3d7; font-size: .9rem; }
+    .playing-label { margin-inline-start: .6rem; font-size: .85rem; white-space: nowrap; }
+    li button { flex: none; width: 2.75rem; height: 2.75rem; padding: 0; border-radius: 50%; }
+    .player { position: sticky; bottom: 0; background: #25232e; border-top: 1px solid #61566d; }
+    .player-inner { display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: center; justify-content: space-between; padding-block: .8rem; }
+    #now-playing { margin: 0; flex: 1 1 12rem; overflow-wrap: anywhere; }
+    audio { width: min(100%, 19rem); }
+    #playback-error:empty { display: none; }
+    #playback-error:not(:empty) { width: 100%; color: #ffd4de; }
+    #player-view-toggle { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; flex: none; padding: 0; border-radius: 50%; }
+    #player-view-toggle svg { width: 1.25rem; height: 1.25rem; }
+    #player-view-toggle[aria-expanded="false"] .return-icon,
+    #player-view-toggle[aria-expanded="true"] .expand-icon { display: none; }
+    .player-art { display: none; }
+    body.player-expanded { overflow: hidden; }
+    .player.expanded { position: fixed; inset: 0; z-index: 1; overflow: auto; border: 0; background: #25232e; }
+    .player.expanded .player-inner { min-height: 100%; display: grid; align-content: center; justify-content: stretch; justify-items: center; gap: 1rem; text-align: center; padding-block: 4.5rem 1.5rem; }
+    .player.expanded #player-view-toggle { position: absolute; inset-block-start: 1rem; inset-inline-start: max(1rem, calc((100% - 52rem) / 2 + 1rem)); }
+    .player.expanded .player-art { position: relative; display: grid; place-items: center; width: min(60vw, 38vh, 19rem); aspect-ratio: 1; overflow: hidden; border-radius: 1rem; background: #362c42; color: #e6cbff; font-size: 3rem; }
+    .player-art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+    .player.expanded #now-playing { font-size: clamp(1.35rem, 5vw, 2.5rem); font-weight: 700; }
+    .player.expanded audio { width: min(100%, 28rem); }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>goplay 曲庫</h1>
+    <form action="/" role="search">
+      <input type="search" name="q" value="{{.Query}}" aria-label="歌名或歌手" placeholder="搜尋歌名或歌手">
+      <button type="submit">搜尋</button>
+    </form>
+    {{if .Songs}}
+      <ul aria-label="歌曲">
+        {{range .Songs}}
+          <li>
+            {{if .HasCover}}
+              <img class="cover" src="/cover/{{.ID}}" alt="{{.Title}}的封面" loading="lazy" width="52" height="52">
+            {{else}}
+              <span class="cover" aria-hidden="true">♫</span>
+            {{end}}
+            <div class="song-info"><strong>{{.Title}}</strong><span class="playing-label" hidden>播放中</span><span class="artist">{{.Artist}}</span></div>
+            <button type="button" data-audio="/audio/{{.ID}}" data-title="{{.Title}}" data-track-label="{{.Title}}，{{.Artist}}" aria-label="播放 {{.Title}}，{{.Artist}}"><span aria-hidden="true">▶</span></button>
+          </li>
+        {{end}}
+      </ul>
+    {{else if .Query}}
+      <p>找不到符合的歌曲。</p>
+    {{else}}
+      <p>曲庫裡目前沒有 MP3。</p>
+    {{end}}
+  </main>
+  <div class="player" id="player-view">
+    <div class="player-inner">
+      <div class="player-art" aria-hidden="true">♫<img alt="" hidden></div>
+      <p id="now-playing" aria-live="polite">選擇歌曲以開始播放</p>
+      <audio controls preload="none" aria-label="音樂播放器"></audio>
+      <button type="button" id="player-view-toggle" aria-controls="player-view" aria-expanded="false" aria-label="展開播放器">
+        <svg class="expand-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/>
+        </svg>
+        <svg class="return-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M20 12H4m7-7-7 7 7 7"/>
+        </svg>
+      </button>
+      <span id="playback-error" role="status"></span>
+    </div>
+  </div>
+  <script>
+    const library = document.querySelector('main');
+    const playerView = document.querySelector('#player-view');
+    const viewToggle = document.querySelector('#player-view-toggle');
+    const playerArt = playerView.querySelector('.player-art img');
+    const player = document.querySelector('audio');
+    const nowPlaying = document.querySelector('#now-playing');
+    const playbackError = document.querySelector('#playback-error');
+    let selectedButton;
+
+    function showPlayerView(expanded) {
+      playerView.classList.toggle('expanded', expanded);
+      document.body.classList.toggle('player-expanded', expanded);
+      library.inert = expanded;
+      if (expanded) {
+        playerView.setAttribute('role', 'dialog');
+        playerView.setAttribute('aria-modal', 'true');
+        playerView.setAttribute('aria-label', '滿版播放器');
+      } else {
+        playerView.removeAttribute('role');
+        playerView.removeAttribute('aria-modal');
+        playerView.removeAttribute('aria-label');
+      }
+      viewToggle.setAttribute('aria-expanded', String(expanded));
+      viewToggle.setAttribute('aria-label', expanded ? '返回歌曲清單' : '展開播放器');
+      viewToggle.focus({ preventScroll: true });
+    }
+
+    viewToggle.addEventListener('click', () => {
+      showPlayerView(!playerView.classList.contains('expanded'));
+    });
+
+    playerView.addEventListener('keydown', event => {
+      if (event.key === 'Escape' && playerView.classList.contains('expanded')) showPlayerView(false);
+    });
+
+    function showPlayback(button, playing) {
+      const row = button.closest('li');
+      row.classList.toggle('is-playing', playing);
+      row.querySelector('.playing-label').hidden = !playing;
+      button.setAttribute('aria-label', `${playing ? '暫停' : '播放'} ${button.dataset.trackLabel}`);
+      button.firstElementChild.textContent = playing ? '❚❚' : '▶';
+    }
+
+    for (const event of ['playing', 'pause', 'ended', 'error', 'emptied']) {
+      player.addEventListener(event, () => {
+        if (selectedButton) showPlayback(selectedButton, !player.paused && !player.ended && !player.error && player.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA);
+      });
+    }
+
+    for (const button of document.querySelectorAll('[data-audio]')) {
+      button.addEventListener('click', async () => {
+        const source = button.dataset.audio;
+        if (selectedButton === button && !player.paused && !player.ended) {
+          player.pause();
+          return;
+        }
+        if (selectedButton !== button) {
+          if (selectedButton) showPlayback(selectedButton, false);
+          selectedButton = button;
+          player.src = source;
+          const cover = button.closest('li').querySelector('img.cover');
+          playerArt.hidden = !cover;
+          if (cover) playerArt.src = cover.src;
+          else playerArt.removeAttribute('src');
+        }
+        nowPlaying.textContent = button.dataset.title;
+        playbackError.textContent = '';
+        try {
+          await player.play();
+        } catch (error) {
+          if (error.name !== 'AbortError' && player.getAttribute('src') === source) {
+            playbackError.textContent = '無法播放這首歌曲。';
+          }
+        }
+      });
+    }
+  </script>
+</body>
+</html>

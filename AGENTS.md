@@ -1,5 +1,11 @@
 # goplay 專案工作規則
 
+## Go 專案指引
+
+- `main.go` contains the entry point and file navigation. `ui.go` contains the terminal UI.
+- Use the Go version requirement in `go.mod`. See `README.md` for the local run and test commands.
+- Run `gofmt` on changed Go files and `go test ./...` from the repository root after Go changes.
+
 ## Milestone 分支與規劃
 
 1. 每個 milestone 開始時，先建立工作分支，再撰寫實作計畫。
