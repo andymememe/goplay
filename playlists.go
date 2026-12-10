@@ -134,6 +134,9 @@ func (s *playlistStore) edit(w http.ResponseWriter, r *http.Request, songs map[s
 	case "delete":
 		next = slices.Delete(next, index, index+1)
 		id = ""
+		if r.PostForm.Get("view") == "playlists" {
+			query.Set("view", "playlists")
+		}
 	case "add":
 		if _, ok := songs[key]; !ok {
 			http.Error(w, "找不到這首歌曲。", http.StatusBadRequest)
@@ -142,7 +145,10 @@ func (s *playlistStore) edit(w http.ResponseWriter, r *http.Request, songs map[s
 		if !slices.Contains(next[index].Songs, key) {
 			next[index].Songs = append(slices.Clone(next[index].Songs), key)
 		}
-		id = ""
+		id = r.PostForm.Get("fromPlaylist")
+		if !slices.ContainsFunc(next, func(list playlist) bool { return list.ID == id }) {
+			id = ""
+		}
 		query.Set("added", "1")
 		if search := r.PostForm.Get("q"); search != "" {
 			query.Set("q", search)

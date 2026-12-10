@@ -63,6 +63,7 @@ func TestLibrarySearchAndMedia(t *testing.T) {
 		{"partial title", "/?q=TIDE", []string{"Morning Tide"}, []string{"untitled"}},
 		{"partial artist", "/?q=echo", []string{"Echo Band"}, []string{"untitled"}},
 		{"no results", "/?q=missing", []string{"找不到符合的歌曲"}, []string{"Morning Tide"}},
+		{"playlist index", "/?view=playlists", []string{"<h1>播放清單</h1>", "建立清單", "目前沒有播放清單"}, []string{"Morning Tide"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			res := httptest.NewRecorder()
