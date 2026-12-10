@@ -1,0 +1,33 @@
+# Milestone 1｜瀏覽器搜尋與播放本機音樂進度
+
+- 規格見 [Milestone 1](../milestone/web-library-playback.md)，2026-12-10 經使用者核准實作。
+- 實作前基線為 `0ca62f8d3c234558075827e48ce7a657cb263e23`。當時工作樹只有待提交的 milestone 規格，規劃檢查已通過。
+- 本段變更範圍為 `main.go`、`library.go`、`library.html`、`library_test.go`、`go.mod`、`go.sum`、`README.md`，以及本 milestone 的規格與進度文件。
+
+## Phase 01｜Web 曲庫實作（2026-12-10）
+
+Status: Complete
+
+- 新增 `-music` 與 `-listen`，遞迴掃描 MP3，讀取歌名、歌手及內嵌封面。曲庫頁支援部分文字搜尋和原生播放器。未傳入參數時進入原有的終端機介面。
+- 音檔及封面由曲庫的歌曲編號取得，開檔限定於指定的音樂目錄。預設監聽 `127.0.0.1:8080`，跨裝置使用時可指定區域網路位址。
+- Verification: `go test -v -run '^TestLibrarySearchAndMedia$' ./...` PASS。涵蓋曲庫掃描、缺少標籤時的顯示、歌名及歌手搜尋、封面、音檔範圍請求與未列入曲庫的檔案。
+- Verification: `go test ./...` PASS（Windows、Go 1.27.5）。
+- Verification: `go vet ./...` PASS。
+- 使用 `go run . -music <不存在的路徑>`，確認退出碼為 1 並顯示 `open music directory` 錯誤。
+- Harness 回顧辨識到上述實作與驗證紀錄。核准涵蓋規格內容，實作檔案的逐一核准清單仍標為 `UNVERIFIED`。
+
+## 瀏覽器操作紀錄
+
+使用 FFmpeg 產生兩首各 25 秒的驗收音檔。根目錄的 `first.mp3` 含歌名 `Morning Tide`、歌手 `Echo Band` 及內嵌 PNG 封面，`sub/untitled.mp3` 無標籤及封面。以 `go run . -music <驗收資料夾> -listen 192.168.1.102:18080` 啟動 Windows 本機服務。
+
+| 操作 | Edge 158 桌面 | Edge 158 手機模擬（Pixel 7） |
+| --- | --- | --- |
+| 開啟同一個網址，免登入看到兩首歌、有標籤的歌名和歌手、內嵌封面及缺少標籤時的替代文字 | 通過 | 通過 |
+| 分別輸入 `tIdE` 和 `eChO` 搜尋，結果只有 `Morning Tide` | 通過 | 通過 |
+| 點選歌曲，確認播放器進度開始前進。用播放器控制項暫停後再繼續，確認進度從原位置前進 | 通過 | 通過 |
+| 播放 `untitled`，確認播放進度開始前進 | 通過 | 通過 |
+
+## 待驗收
+
+- 實體手機在同一個區域網路連線、播放及實際聽到聲音的結果尚待確認。瀏覽器自動化驗證了音訊開始解碼和播放進度。
+- 取得使用者驗收後再提交 PR。

@@ -3,6 +3,7 @@ module github.com/andymememe/goplay
 go 1.27.5
 
 require (
+	github.com/dhowden/tag v0.0.0-20240417053706-3d75831295e8
 	github.com/manifoldco/promptui v0.9.0
 	github.com/pterm/pterm v0.12.84
 )

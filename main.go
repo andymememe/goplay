@@ -1,12 +1,24 @@
 package main
 
 import (
+	"flag"
 	"fmt"
 	"log"
 	"os"
 )
 
 func main() {
+	music := flag.String("music", "", "music library directory")
+	listen := flag.String("listen", "127.0.0.1:8080", "web listen address")
+	flag.Parse()
+	if flag.NArg() != 0 || (flag.NFlag() != 0 && *music == "") {
+		flag.Usage()
+		os.Exit(2)
+	}
+	if *music != "" {
+		log.Fatal(runLibrary(*music, *listen))
+	}
+
 	var filename string
 	var cmd string
 
