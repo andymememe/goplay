@@ -33,6 +33,16 @@ Status: Complete
 - Verification: `node smoke-alignment.cjs` PASS。修正前實測桌面暫停圖示高出按鈕中心 3 CSS px。修正後桌面播放、暫停及 Pixel 7 暫停圖示的中心偏差均在 0.5 CSS px 以內，原有瀏覽器流程也通過。更新截圖檔名含 `-centered`。
 - Verification: `go test ./...` PASS（8 個測試）。
 
+## Phase 02｜長文字與播放中跑馬燈（2026-12-10）
+
+Status: Complete
+
+- 使用者核准[驗收回饋](../milestone/web-player-redesign.md#驗收回饋長文字與播放中跑馬燈)後，從 `e6075e1219265fe7dfcf1f2f883e0fc955c7ef93` 開始實作。`status.md` 的既有差異雜湊仍為 `22bdaa5c41b335217de1188573c6de5abe4c65a2`。
+- 歌曲列、播放清單、待播與播放器的長文字使用單行省略。只有正在播放且超出欄寬的曲目文字捲動，完整名稱保留在頁面及可存取名稱中。
+- Verification: `node smoke-marquee.cjs` PASS。Edge 桌面與 Pixel 7 模擬皆驗證靜態省略、實際捲動、操作圖示位置固定、暫停及續播、切歌、搜尋後的播放列、播畢與減少動態效果。另核對長清單名稱的省略與完整可存取名稱，既有播放、待播和清單流程皆通過。腳本及 `desktop-marquee.png`、`mobile-marquee.png` 位於上述暫存目錄。
+- Verification: `go test ./...` PASS（8 個測試），`git diff --check` PASS。
+- Verification: `validate_harness.py --stage retrospective` PASS，核對本次三個檔案、計畫與完成證據。
+
 ## Milestone 驗收
 
 - 已完成本機操作及 Pixel 7 模擬。實體手機為 `UNVERIFIED`。嘗試啟動僅含合成曲目的 Wi-Fi 測試服務時，命令遭執行環境政策拒絕。

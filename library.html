@@ -153,7 +153,13 @@
       background: linear-gradient(145deg, #493560, #27233c);
       color: var(--accent);
     }
-    .song-info, .playlist-index a, #queue li, #playback-error { overflow-wrap: anywhere; }
+    #playback-error { overflow-wrap: anywhere; }
+    .truncate, [data-playlist] h1 {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
     .artist { display: block; color: var(--muted); font-size: .875rem; }
     [data-audio] { grid-column: 3; border-radius: 50%; color: var(--accent); }
     li.is-playing [data-audio], li.is-playing [data-audio]:hover { background: var(--accent); color: var(--on-accent); }
@@ -195,11 +201,6 @@
     .player-art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
     #now-playing {
       grid-area: track;
-      display: -webkit-box;
-      -webkit-box-orient: vertical;
-      -webkit-line-clamp: 2;
-      overflow: hidden;
-      overflow-wrap: anywhere;
       margin: 0;
       font-weight: 650;
     }
@@ -241,7 +242,7 @@
       box-shadow: 0 1rem 3rem #09071080;
     }
     .player.expanded .player-art .icon { width: 3rem; height: 3rem; }
-    .player.expanded #now-playing { display: block; max-width: 100%; font-size: clamp(1.25rem, 4vw, 2rem); text-align: center; }
+    .player.expanded #now-playing { max-width: 100%; font-size: clamp(1.25rem, 4vw, 2rem); }
     .player.expanded audio { max-width: 30rem; }
     .player.expanded #queue { width: 100%; }
     @media (min-width: 48rem) {
@@ -271,6 +272,16 @@
     @media (max-width: 22rem) {
       .player-inner { grid-template-areas: "art track" "actions actions" "audio audio"; grid-template-columns: auto minmax(0, 1fr); }
       .player-actions { justify-content: center; }
+    }
+    @keyframes marquee {
+      to { transform: translateX(var(--marquee-distance)); }
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      :is(.is-playing .marquee-overflow, #now-playing.is-playing.marquee-overflow) { text-overflow: clip; }
+      :is(.is-playing .marquee-overflow, #now-playing.is-playing.marquee-overflow) > * {
+        display: inline-block;
+        animation: marquee var(--marquee-duration) linear .65s infinite alternate;
+      }
     }
     @media (prefers-reduced-motion: reduce) {
       button, summary, nav a { transition: none; }
@@ -336,7 +347,7 @@
       {{end}}
       {{if .Playlists}}
         <ul class="playlist-index" aria-label="共用播放清單">
-          {{range .Playlists}}<li><a href="/?playlist={{.ID}}">{{template "icon" "list"}}<span>{{.Name}}</span></a></li>{{end}}
+          {{range .Playlists}}<li><a href="/?playlist={{.ID}}">{{template "icon" "list"}}<span class="truncate">{{.Name}}</span></a></li>{{end}}
         </ul>
       {{else if not .PlaylistError}}<p>目前沒有播放清單。</p>{{end}}
     {{end}}
@@ -349,7 +360,11 @@
             {{else}}
               <span class="cover">{{template "icon" "note"}}</span>
             {{end}}
-            <div class="song-info"><strong>{{.Title}}</strong><span class="playing-label sr-only" hidden>播放中</span><span class="artist">{{if .ID}}{{.Artist}}{{else}}無法播放{{end}}</span></div>
+            <div class="song-info">
+              <div class="truncate" data-marquee><strong>{{.Title}}</strong></div>
+              <span class="playing-label sr-only" hidden>播放中</span>
+              <div class="artist truncate" data-marquee><span>{{if .ID}}{{.Artist}}{{else}}無法播放{{end}}</span></div>
+            </div>
             {{if .ID}}
               <button class="icon-control" type="button" data-audio="/audio/{{.ID}}" data-title="{{.Title}}" data-track-label="{{.Title}}，{{.Artist}}" aria-label="播放 {{.Title}}，{{.Artist}}" title="播放">
                 <span class="play-icon">{{template "icon" "play"}}</span><span class="pause-icon">{{template "icon" "pause"}}</span>
@@ -396,7 +411,7 @@
   <div class="player" id="player-view">
     <div class="player-inner">
       <div class="player-art" aria-hidden="true">{{template "icon" "note"}}<img alt="" hidden></div>
-      <p id="now-playing" aria-live="polite">選擇歌曲以開始播放</p>
+      <p class="truncate" id="now-playing" aria-live="polite"><span>選擇歌曲以開始播放</span></p>
       <div class="player-actions">
       <button class="icon-control" type="button" id="next-track" aria-label="下一首" title="下一首" disabled>{{template "icon" "next"}}</button>
       <button class="icon-control" type="button" id="queue-toggle" aria-controls="queue" aria-expanded="false" aria-label="待播" title="待播">{{template "icon" "list"}}</button>
@@ -431,6 +446,16 @@
     const playerArt = playerView.querySelector('.player-art img');
     const player = document.querySelector('audio');
     const nowPlaying = document.querySelector('#now-playing');
+    const marqueeObserver = new ResizeObserver(entries => {
+      for (const {target} of entries) {
+        const distance = target.firstElementChild.getBoundingClientRect().width - target.clientWidth;
+        target.classList.toggle('marquee-overflow', distance > 0.5);
+        if (distance > 0.5) {
+          target.style.setProperty('--marquee-distance', `-${distance}px`);
+          target.style.setProperty('--marquee-duration', `${Math.max(4, distance / 40 + 2)}s`);
+        }
+      }
+    });
     const playbackError = document.querySelector('#playback-error');
     const nextButton = document.querySelector('#next-track');
     const queueToggle = document.querySelector('#queue-toggle');
@@ -577,14 +602,21 @@
     }
 
     function updateTrackRows() {
+      const playing = Boolean(current) && !player.paused && !player.ended &&
+        !player.error && player.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA;
+      marqueeObserver.disconnect();
+      nowPlaying.classList.toggle('is-playing', playing);
+      if (playing) marqueeObserver.observe(nowPlaying);
       for (const button of content.querySelectorAll('[data-audio]')) {
-        const playing = current?.audio === button.dataset.audio && !player.paused &&
-          !player.ended && !player.error && player.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA;
+        const rowPlaying = playing && current.audio === button.dataset.audio;
         const row = button.closest('li');
-        row.classList.toggle('is-playing', playing);
-        row.querySelector('.playing-label').hidden = !playing;
-        button.title = playing ? '暫停' : '播放';
+        row.classList.toggle('is-playing', rowPlaying);
+        row.querySelector('.playing-label').hidden = !rowPlaying;
+        button.title = rowPlaying ? '暫停' : '播放';
         button.setAttribute('aria-label', `${button.title} ${button.dataset.trackLabel}`);
+        if (rowPlaying) {
+          for (const field of row.querySelectorAll('[data-marquee]')) marqueeObserver.observe(field);
+        }
       }
     }
 
@@ -596,6 +628,7 @@
       queuedTracks.replaceChildren(...queued.map((track, index) => {
         const row = document.createElement('li');
         const label = document.createElement('span');
+        label.className = 'truncate';
         label.textContent = track.label;
         const controls = queueControls.cloneNode(true);
         controls.querySelector('[data-action="up"]').disabled = index === 0;
@@ -608,7 +641,10 @@
       }));
       followingTracks.replaceChildren(...following.map(track => {
         const row = document.createElement('li');
-        row.textContent = track.label;
+        const label = document.createElement('span');
+        label.className = 'truncate';
+        label.textContent = track.label;
+        row.append(label);
         return row;
       }));
     }
@@ -665,7 +701,7 @@
       playerArt.hidden = !track.cover;
       if (track.cover) playerArt.src = track.cover;
       else playerArt.removeAttribute('src');
-      nowPlaying.textContent = track.label;
+      nowPlaying.firstElementChild.textContent = track.label;
       updateTrackRows();
       playCurrent();
     }
@@ -701,7 +737,7 @@
       startTrack(track, false);
     });
 
-    for (const event of ['playing', 'pause', 'ended', 'error', 'emptied']) {
+    for (const event of ['playing', 'waiting', 'pause', 'ended', 'error', 'emptied']) {
       player.addEventListener(event, updateTrackRows);
     }
     player.addEventListener('ended', advance);
