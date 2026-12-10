@@ -59,6 +59,16 @@ func TestSharedPlaylists(t *testing.T) {
 	edit("add", id, "", "c.mp3", http.StatusSeeOther)
 	edit("add", id, "", "../outside.mp3", http.StatusBadRequest)
 	edit("rename", id, "Morning commute", "", http.StatusSeeOther)
+	index := request(http.MethodGet, "/?view=playlists", nil, http.StatusOK).Body.String()
+	if !strings.Contains(index, location+`">Morning commute</a>`) || strings.Contains(index, "data-audio=") {
+		t.Fatal("playlist index did not link to the saved playlist or displayed tracks")
+	}
+	addFromPlaylist := request(http.MethodPost, "/playlists", url.Values{
+		"action": {"add"}, "id": {id}, "song": {"c.mp3"}, "fromPlaylist": {id},
+	}, http.StatusSeeOther)
+	if got := addFromPlaylist.Header().Get("Location"); got != "/?added=1&playlist="+id {
+		t.Fatalf("add from playlist redirected to %q", got)
+	}
 
 	req := httptest.NewRequest(http.MethodPost, "/playlists", strings.NewReader("action=delete&id="+id))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
@@ -94,7 +104,12 @@ func TestSharedPlaylists(t *testing.T) {
 	if strings.Contains(page, "c.mp3") || !strings.Contains(page, `data-title="b"`) {
 		t.Fatal("track removal did not preserve remaining tracks")
 	}
-	edit("delete", id, "", "", http.StatusSeeOther)
+	deletion := request(http.MethodPost, "/playlists", url.Values{
+		"action": {"delete"}, "id": {id}, "view": {"playlists"},
+	}, http.StatusSeeOther)
+	if got := deletion.Header().Get("Location"); got != "/?view=playlists" {
+		t.Fatalf("delete redirected to %q", got)
+	}
 	handler = restart()
 	request(http.MethodGet, location, nil, http.StatusNotFound)
 	if body := request(http.MethodGet, "/audio/2", nil, http.StatusOK).Body.String(); body != "b.mp3" {

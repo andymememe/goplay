@@ -100,14 +100,17 @@ func newLibrary(root *os.Root) (http.Handler, error) {
 	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
 		values := r.URL.Query()
 		page := struct {
-			Query         string
-			Songs         []song
-			Playlists     []playlist
-			Selected      *playlist
-			PlaylistError bool
-			SongAdded     bool
+			Query           string
+			Songs           []song
+			Playlists       []playlist
+			Selected        *playlist
+			PlaylistIndex   bool
+			MissingPlaylist bool
+			PlaylistError   bool
+			SongAdded       bool
 		}{
 			Query: strings.TrimSpace(values.Get("q")), Playlists: playlists.snapshot(),
+			PlaylistIndex: values.Get("view") == "playlists",
 			PlaylistError: playlists.err != nil, SongAdded: values.Get("added") == "1",
 		}
 		if id := values.Get("playlist"); id != "" {
@@ -118,17 +121,17 @@ func newLibrary(root *os.Root) (http.Handler, error) {
 				}
 			}
 			if page.Selected == nil {
-				http.Error(w, "找不到這張播放清單。", http.StatusNotFound)
-				return
-			}
-			for _, key := range page.Selected.Songs {
-				track, exists := songsByKey[key]
-				if !exists {
-					track = song{Key: key, Title: key}
+				page.MissingPlaylist = true
+			} else {
+				for _, key := range page.Selected.Songs {
+					track, exists := songsByKey[key]
+					if !exists {
+						track = song{Key: key, Title: key}
+					}
+					page.Songs = append(page.Songs, track)
 				}
-				page.Songs = append(page.Songs, track)
 			}
-		} else {
+		} else if !page.PlaylistIndex {
 			term := strings.ToLower(page.Query)
 			for _, track := range songs {
 				if strings.Contains(strings.ToLower(track.Title), term) || strings.Contains(strings.ToLower(track.Artist), term) {
@@ -138,6 +141,9 @@ func newLibrary(root *os.Root) (http.Handler, error) {
 		}
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		w.Header().Set("Cache-Control", "no-store")
+		if page.MissingPlaylist {
+			w.WriteHeader(http.StatusNotFound)
+		}
 		err := libraryPage.Execute(w, page)
 		if err != nil {
 			log.Printf("Render music library: %v", err)
